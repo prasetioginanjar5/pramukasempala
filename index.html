@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-GUDEP Pramuka Penggalang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --brown-dark: #4E342E;
+      --brown: #8D6E63;
+      --brown-light: #EFEBE9;
+      --green: #2E7D32;
+      --green-soft: #E8F5E9;
+      --red: #C62828;
+      --white: #FFFFFF;
+      --border: #D7CCC8;
+      --text: #263238;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; padding: 0; background: var(--brown-light); color: var(--text); overflow-x: hidden; }
+    .hidden { display: none !important; }
+
+    /* Sidebar & Swipe Gesture */
+    .app-sidebar {
+      width: 276px;
+      background: linear-gradient(180deg, #3E2723 0%, #4E342E 100%);
+      color: #fff;
+      flex-shrink: 0;
+      overflow-y: auto;
+      transition: transform 0.25s ease, width 0.25s ease, margin-left 0.25s ease;
+      z-index: 40;
+    }
+    .app-sidebar.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      padding: 0 !important;
+    }
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 35;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .sidebar-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .swipe-edge-hint {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 6px;
+      height: 76px;
+      background: rgba(78, 52, 46, 0.35);
+      border-radius: 0 8px 8px 0;
+      z-index: 30;
+      display: none;
+    }
+    @media (max-width: 768px) {
+      .app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 276px;
+        transform: translateX(0);
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+      }
+      .app-sidebar.collapsed {
+        width: 276px !important;
+        transform: translateX(-100%);
+      }
+      .swipe-edge-hint { display: block; }
+    }
+
+    /* High-contrast Active Nav Highlight */
+    .nav-group {
+      padding: 12px 16px 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #D7CCC8;
+      opacity: 0.85;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-left: 4px solid transparent;
+      color: #EFEBE9;
+      padding: 9px 16px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+    }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(255, 193, 7, 0.24) 0%, rgba(46, 125, 50, 0.22) 100%);
+      border-left-color: #FFC107;
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+    .nav-item.active::after {
+      content: '';
+      margin-left: auto;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #FFC107;
+      flex-shrink: 0;
+    }
+
+    /* Kop & Kwitansi */
+    .kop-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 3px double #263238;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .kop-text { flex: 1; text-align: center; line-height: 1.3; }
+    .kwitansi-copy {
+      border: 1.5px dashed #4E342E;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      background: #FFFDF9;
+    }
+    .paper-small .kwitansi-copy { font-size: 0.8rem; padding: 10px; }
+
+    /* Print */
+    @media print {
+      .no-print, .app-sidebar, .sidebar-backdrop, .swipe-edge-hint, #demoBanner, header.topbar { display: none !important; }
+      body { background: #fff !important; }
+      main.main-area { width: 100% !important; margin: 0 !important; padding: 0 !important; }
+      .paper-a4 { width: 210mm; margin: 0 auto; }
+      .paper-small { width: 148mm; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body class="bg-[#EFEBE9] text-[#263238]">
+
+  <!-- Loader & Toast -->
+  <div id="globalLoader" class="hidden fixed inset-0 bg-white/70 z-[100] flex items-center justify-center">
+    <div class="bg-[#4E342E] text-white px-5 py-3 rounded-xl font-semibold text-sm shadow-lg">Memproses data...</div>
+  </div>
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-[110] px-4 py-3 rounded-xl text-white text-sm font-semibold shadow-xl"></div>
+
+  <!-- LOGIN SCREEN -->
+  <section id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#4E342E] via-[#5D4037] to-[#2E7D32]">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 sm:p-8 border-t-8 border-[#C62828]">
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#E8F5E9] text-3xl mb-2 shadow-sm">⚜️</div>
+        <h1 class="text-xl font-extrabold text-[#4E342E]">SIM-GUDEP Penggalang</h1>
+        <p class="text-xs text-stone-500 mt-1">Administrasi Gugus Depan Pramuka Penggalang</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="loginUser" class="block text-xs font-bold text-[#4E342E] mb-1">Username</label>
+          <input id="loginUser" type="text" value="admin" placeholder="Masukkan username" class="w-full rounded-xl border border-[#D7CCC8] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]" />
+        </div>
+        <div class="relative">
+          <label for="loginPass" class="block text-xs font-bold text-[#4E342E] mb-1">Password</label>
+          <input id="loginPass" type="password" value="123" placeholder="Masukkan password" class="w-full rounded-xl border border-[#D7CCC8] px-3.5 py-2.5 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]" />
+          <button type="button" onclick="togglePasswordVisibility()" id="pwToggleBtn" class="absolute right-3 top-8 text-xs font-semibold text-[#8D6E63] hover:text-[#4E342E]">Lihat</button>
+        </div>
+        <div>
+          <label for="gasUrlInput" class="block text-xs font-bold text-[#4E342E] mb-1">URL Google Apps Script /exec <span class="font-normal text-stone-400">(opsional)</span></label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-[#D7CCC8] px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#2E7D32]" />
+        </div>
+        <button type="button" onclick="doLogin()" class="w-full rounded-xl bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-bold py-2.5 text-sm shadow transition active:scale-[0.99]">
+          Masuk Aplikasi
+        </button>
+      </div>
+
+      <!-- Quick Login User Roles -->
+      <div class="mt-5 pt-4 border-t border-stone-200">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-extrabold text-[#4E342E]">⚡ Login Cepat User</span>
+          <span class="text-[10px] font-semibold bg-[#EFEBE9] text-[#4E342E] px-2 py-0.5 rounded-full">Password: 123</span>
+        </div>
+        <div id="quickLoginGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        <p class="text-[11px] text-stone-500 text-center mt-2">Klik salah satu peran untuk mengisi akun &amp; masuk otomatis.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP SCREEN -->
+  <div id="appScreen" class="hidden min-h-screen flex relative">
+    <!-- Mobile Backdrop & Swipe Hint -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+    <div class="swipe-edge-hint" title="Geser ke kanan untuk membuka menu"></div>
+
+    <!-- Sidebar -->
+    <aside id="appSidebar" class="app-sidebar">
+      <div class="p-4 border-b border-white/10 bg-[#3E2723] flex items-center justify-between">
+        <div class="min-w-0">
+          <h2 class="text-sm font-extrabold text-amber-200 truncate">⚜️ SIM-GUDEP</h2>
+          <p id="brandSchool" class="text-[11px] text-[#D7CCC8] truncate">SMP Negeri 5 Adiwerna</p>
+        </div>
+        <button type="button" onclick="closeSidebar()" class="md:hidden text-white/80 hover:text-white text-lg px-2" aria-label="Tutup menu">✕</button>
+      </div>
+
+      <button type="button" data-nav="DASHBOARD" onclick="showDashboard()" class="nav-item active mt-1">
+        <span>📊</span><span>Dashboard Utama</span>
+      </button>
+
+      <div id="dynamicNav"></div>
+
+      <div class="nav-group">Sistem &amp; Uji Coba</div>
+      <button type="button" onclick="toggleDemoMode(true)" class="nav-item"><span>🧪</span><span>Mode Uji Coba</span></button>
+      <button type="button" data-nav="BACKUP" onclick="openBackupRestore()" class="nav-item"><span>💾</span><span>Backup &amp; Restore JSON</span></button>
+      <button type="button" data-nav="TEST_RUNNER" onclick="openTestRunner()" class="nav-item"><span>🛠️</span><span>Test Runner Lokal</span></button>
+      <button type="button" onclick="doLogout()" class="nav-item mb-6 text-red-200 hover:text-white"><span>🚪</span><span>Keluar</span></button>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-area flex-1 flex flex-col min-w-0">
+      <!-- Demo Banner -->
+      <div id="demoBanner" class="hidden no-print bg-amber-50 border-b-2 border-amber-400 text-[#4E342E] px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+        <span><strong>MODE UJI COBA AKTIF</strong> — Data sampel bertanda <code class="bg-amber-200/60 px-1 rounded">[DEMO]</code> tersimpan aman di perangkat ini.</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="seedDemoData()" class="px-2.5 py-1 rounded-lg bg-[#2E7D32] text-white font-semibold hover:bg-[#1B5E20]">Isi Data Sampel</button>
+          <button type="button" onclick="resetDemoData()" class="px-2.5 py-1 rounded-lg bg-[#C62828] text-white font-semibold hover:bg-red-800">Bersihkan [DEMO]</button>
+          <button type="button" onclick="toggleDemoMode(false)" class="px-2.5 py-1 rounded-lg bg-white border border-[#D7CCC8] text-[#4E342E] font-semibold">Tutup</button>
+        </div>
+      </div>
+
+      <!-- Topbar -->
+      <header class="topbar bg-white border-b border-[#D7CCC8] px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleSidebar()" class="p-2 rounded-lg border border-[#D7CCC8] text-[#4E342E] hover:bg-[#EFEBE9] transition" aria-label="Toggle Menu">☰</button>
+          <div class="min-w-0">
+            <h1 id="pageTitle" class="text-sm sm:text-base font-extrabold text-[#4E342E] truncate">Dashboard Utama</h1>
+            <p id="connStatusText" class="text-[11px] text-stone-500 truncate">Mode Lokal (localStorage Sandbox)</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="tpBadge" class="hidden sm:inline-block text-[11px] font-bold bg-[#E8F5E9] text-[#2E7D32] px-2.5 py-1 rounded-full">TP 2026/2027</span>
+          <span id="userBadge" class="text-xs font-semibold text-[#4E342E] bg-[#EFEBE9] px-2.5 py-1 rounded-full truncate max-w-[160px]">Admin</span>
+        </div>
+      </header>
+
+      <!-- Dynamic Content -->
+      <section id="mainContent" class="p-4 sm:p-5 flex-1 overflow-x-auto"></section>
+    </main>
+  </div>
+
+  <!-- CRUD Modal -->
+  <div id="crudModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-[#4E342E] text-white flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-sm">Form Data</h3>
+        <button type="button" onclick="closeCrudModal()" class="text-white/80 hover:text-white text-lg">✕</button>
+      </div>
+      <form id="crudForm" onsubmit="saveCrudRecord(event)" class="p-5 overflow-y-auto flex-1">
+        <div id="crudFormFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-stone-200">
+          <button type="button" onclick="closeCrudModal()" class="px-4 py-2 rounded-xl border border-[#D7CCC8] text-[#4E342E] text-sm font-semibold hover:bg-[#EFEBE9]">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#2E7D32] text-white text-sm font-bold hover:bg-[#1B5E20]">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden generic file input for Template-Gated Excel Import -->
+  <input id="globalExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+
+  <script>
+    /* ============================================================
+     * 1. KONSTANTA SKEMA 35 SHEET, DROPDOWN & PENGGUNA DEMO
+     * ============================================================ */
+    const STORAGE_KEYS = {
+      DB: 'SIM_GUDEP_DB_V2',
+      SESSION: 'SIM_GUDEP_SESSION_V2',
+      DEMO: 'SIM_GUDEP_DEMO_V2',
+      TEMPLATES: 'SIM_GUDEP_TEMPLATE_DOWNLOADED_V2',
+      GAS_URL: 'SIM_GUDEP_GAS_URL_V2'
+    };
+
+    const DEMO_USERS = [
+      { username: 'admin', password: '123', role: 'Admin', nama_lengkap: 'Admin Gudep', jabatan: 'Administrator', icon: '🛡️' },
+      { username: 'mabigus', password: '123', role: 'Ketua Mabigus', nama_lengkap: 'Kepala Sekolah', jabatan: 'Ketua Mabigus', icon: '🏛️' },
+      { username: 'pembina_gudep', password: '123', role: 'Pembina Gudep', nama_lengkap: 'Pembina Gudep', jabatan: 'Pembina Gudep', icon: '⚜️' },
+      { username: 'pembina', password: '123', role: 'Pembina Penggalang', nama_lengkap: 'Pembina Penggalang', jabatan: 'Pembina Pasukan', icon: '🏕️' },
+      { username: 'bendahara', password: '123', role: 'Bendahara', nama_lengkap: 'Bendahara Gudep', jabatan: 'Bendahara', icon: '💰' }
+    ];
+
+    const DROPDOWN_OPTIONS = {
+      jenis_kelamin: ['L', 'P'],
+      agama: ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu', 'Kepercayaan Lain'],
+      kelas: ['7A', '7B', '7C', '7D', '7E', '7F', '7G', '7H', '7I'],
+      status_penerimaan: ['Menunggu', 'Diterima', 'Cadangan', 'Ditolak'],
+      status_anggota: ['Aktif', 'Pindah', 'Lulus', 'Nonaktif'],
+      warna_regu: ['Merah', 'Hijau', 'Biru', 'Kuning', 'Putih', 'Hitam', 'Cokelat', 'Ungu', 'Jingga']
+    };
+
+    const DB_SCHEMA = {
+      USERS: ['id','username','nama_lengkap','role','jabatan','status','email','no_hp','created_at','updated_at','is_deleted'],
+      SETTINGS: ['id','key','value','keterangan','created_at','updated_at','is_deleted'],
+      IDENTITAS_GUDEP: ['id','nama_sekolah','alamat_sekolah','nama_gudep_pa','no_gudep_pa','nama_gudep_pi','no_gudep_pi','kwarran','kwarcab','kwarda','no_sk_mabigus','tgl_sk_mabigus','no_sk_registrasi','tgl_sk_registrasi','masa_berlaku_reg','nama_ka_mabigus','nama_ka_gudep','pembina_gudep_pa','pembina_gudep_pi','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      LEGALITAS: ['id','jenis_dokumen','nomor_sk','tgl_terbit','masa_berlaku','status','keterangan','file_url','created_at','updated_at','is_deleted'],
+      DATA_MABIGUS: ['id','no_registrasi','nama_lengkap','jabatan','no_anggota','kualifikasi','tgl_mulai','status','created_at','updated_at','is_deleted'],
+      DATA_PEMBINA: ['id','no_registrasi','nama_lengkap','jenis_kelamin','jabatan','no_anggota','pendidikan_terakhir','kualifikasi_pramuka','tgl_mulai','status','no_hp','created_at','updated_at','is_deleted'],
+      DATA_ANGGOTA: ['id','no_pendaftaran','no_induk','nama_lengkap','nis_nisn','tempat_lahir','tgl_lahir','jenis_kelamin','agama','alamat','kelas','tahun_pelajaran','nama_ortu','hp_ortu','riwayat_kesehatan','pengalaman_pramuka','tgl_daftar','persetujuan_ortu','status_penerimaan','status_anggota','created_at','updated_at','is_deleted'],
+      DATA_REGU: ['id','nama_regu','jenis_kelamin','warna_regu','pinru_id','wapinru_id','pembina_id','tgl_bentuk','tahun_pelajaran','status','created_at','updated_at','is_deleted'],
+      ANGGOTA_REGU: ['id','regu_id','anggota_id','jabatan_regu','tahun_pelajaran','tgl_masuk','tgl_keluar','status','keterangan_mutasi','created_at','updated_at','is_deleted'],
+      CATATAN_PRIBADI: ['id','anggota_id','tahun_pelajaran','riwayat_prestasi','catatan_pembina','perkembangan_karakter','tingkat_penggalang','tgl_kenaikan','created_at','updated_at','is_deleted'],
+      DATA_SKU: ['id','anggota_id','tingkat','nomor_butir','uraian_butir','status_lulus','tgl_uji','penguji','keterangan','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      DATA_SKK: ['id','anggota_id','bidang_skk','nama_skk','tingkat','status_lulus','tgl_uji','penguji','keterangan','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      DATA_SPG: ['id','anggota_id','aspek','nomor_butir','status_lulus','tgl_uji','penguji','keterangan','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      PRESENSI: ['id','tgl_latihan','tempat_latihan','anggota_id','regu_id','status_hadir','keterangan','tahun_pelajaran','semester','created_at','updated_at','is_deleted'],
+      CATATAN_REGU: ['id','regu_id','tgl_catatan','jenis_catatan','uraian_kegiatan','hasil_musyawarah','tugas_regu','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      PROGRAM_KERJA: ['id','jenis_program','periode','sasaran_satuan','nama_program','tujuan','waktu_pelaksanaan','penanggung_jawab','rencana_anggaran','status_pelaksanaan','persentase','evaluasi','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      PROGRAM_LATIHAN: ['id','no_pertemuan','hari_tgl','tema','materi','tujuan','metode','alat_bahan','alokasi_waktu','evaluasi','nama_pembina','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      MATERI_LATIHAN: ['id','kode_materi','judul_materi','kategori','ringkasan','tingkat','created_at','updated_at','is_deleted'],
+      DATA_KEGIATAN: ['id','nama_kegiatan','jenis_kegiatan','dasar_pelaksanaan','tujuan','waktu_tempat','peserta','penanggung_jawab','rencana_anggaran','hasil_kegiatan','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      PELAKSANAAN_KEGIATAN: ['id','kegiatan_id','tgl_pelaksanaan','lokasi','jumlah_peserta','pelaksana','hasil','status','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      LOGBOOK: ['id','tgl_peristiwa','kategori','uraian','tindak_lanjut','catatan_pembina','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      LAPORAN_GUDEP: ['id','jenis_laporan','periode','judul_laporan','ringkasan','tahun_pelajaran','status_persetujuan','created_at','updated_at','is_deleted'],
+      KAS: ['id','no_bukti','tgl_transaksi','jenis','kategori','uraian','nominal','penerima_penyetor','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      DATA_IURAN: ['id','anggota_id','regu_id','jenis_pembayaran','periode_bulan','nominal','tgl_bayar','status_lunas','keterangan','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      KWITANSI: ['id','no_kwitansi','tgl_kwitansi','jenis','diterima_dari','untuk_pembayaran','nominal','terbilang','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      INVENTARIS: ['id','kode_barang','nama_barang','kategori','jumlah','satuan','kondisi','tgl_perolehan','sumber_perolehan','harga_perolehan','lokasi','penanggung_jawab','keterangan','created_at','updated_at','is_deleted'],
+      PEMINJAMAN_INVENTARIS: ['id','inventaris_id','jenis_mutasi','nama_peminjam','jumlah','tgl_pinjam','tgl_kembali','kondisi_kembali','status','keterangan','created_at','updated_at','is_deleted'],
+      SURAT_MASUK: ['id','no_agenda','no_surat','tgl_surat','tgl_diterima','asal_surat','perihal','disposisi','tindak_lanjut','status_penyelesaian','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      SURAT_KELUAR: ['id','no_agenda','no_surat','tgl_surat','tujuan_surat','perihal','penandatangan','status_surat','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      BUKU_EKSPEDISI: ['id','no_urut','tgl_kirim','no_surat','tujuan','perihal','nama_penerima','tanda_terima','keterangan','created_at','updated_at','is_deleted'],
+      NOTULEN_RAPAT: ['id','no_rapat','jenis_rapat','hari_tgl','waktu','tempat','pimpinan','notulis','agenda','keputusan','tindak_lanjut','tahun_pelajaran','created_at','updated_at','is_deleted'],
+      BUKU_TAMU: ['id','no_urut','tgl_kunjungan','nama_tamu','instansi','jabatan','tujuan','no_kontak','kesan_pesan','created_at','updated_at','is_deleted'],
+      AUDIT_TAHUNAN: ['id','tahun_pelajaran','tgl_periksa','pemeriksa','aspek_audit','temuan','rekomendasi','status','created_at','updated_at','is_deleted'],
+      DOKUMENTASI: ['id','modul','referensi_id','judul','file_url','tgl_upload','keterangan','created_at','updated_at','is_deleted'],
+      LOG_AKTIVITAS: ['id','timestamp','username','role','aksi','tabel','record_id','detail']
+    };
+
+    const MENU_GROUPS = [
+      { group: '1. Legalitas & Kelembagaan', items: [
+        ['IDENTITAS_GUDEP', 'Identitas Gudep'], ['LEGALITAS', 'SK & Legalitas'],
+        ['DATA_MABIGUS', 'Buku Reg. Mabigus'], ['DATA_PEMBINA', 'Buku Reg. Pembina']
+      ]},
+      { group: '2. Peserta Didik & Regu', items: [
+        ['DATA_ANGGOTA', 'Buku Induk & Daftar'], ['DATA_REGU', 'Administrasi Regu'],
+        ['ANGGOTA_REGU', 'Mutasi Anggota Regu'], ['CATATAN_PRIBADI', 'Catatan Pribadi'],
+        ['DATA_SKU', 'Pencapaian SKU'], ['DATA_SKK', 'Pencapaian SKK'],
+        ['DATA_SPG', 'Pencapaian SPG'], ['PRESENSI', 'Presensi Latihan'],
+        ['CATATAN_REGU', 'Catatan Harian Regu']
+      ]},
+      { group: '3. Program & Kegiatan', items: [
+        ['PROGRAM_KERJA', 'Program Kerja'], ['PROGRAM_LATIHAN', 'Latihan Mingguan'],
+        ['MATERI_LATIHAN', 'Bank Materi Latihan'], ['DATA_KEGIATAN', 'Form Kegiatan'],
+        ['PELAKSANAAN_KEGIATAN', 'Buku Acara Kegiatan'], ['LOGBOOK', 'Logbook Peristiwa'],
+        ['LAPORAN_GUDEP', 'Pusat Laporan Gudep']
+      ]},
+      { group: '4. Keuangan & Inventaris', items: [
+        ['KAS', 'Buku Kas Umum'], ['DATA_IURAN', 'Iuran & Tabungan'],
+        ['KWITANSI', 'Kwitansi Otomatis'], ['INVENTARIS', 'Inventaris Gudep'],
+        ['PEMINJAMAN_INVENTARIS', 'Peminjaman Barang'], ['AUDIT_TAHUNAN', 'Audit Akhir Tahun']
+      ]},
+      { group: '5. Persuratan & Rapat', items: [
+        ['SURAT_MASUK', 'Surat Masuk'], ['SURAT_KELUAR', 'Surat Keluar'],
+        ['BUKU_EKSPEDISI', 'Buku Ekspedisi'], ['NOTULEN_RAPAT', 'Notulen Rapat'],
+        ['BUKU_TAMU', 'Buku Tamu'], ['DOKUMENTASI', 'Pusat Dokumen']
+      ]},
+      { group: 'Admin Sistem', items: [
+        ['USERS', 'Manajemen Pengguna'], ['SETTINGS', 'Pengaturan'],
+        ['LOG_AKTIVITAS', 'Log Aktivitas']
+      ]}
+    ];
+
+    /* ============================================================
+     * 2. STATE & HELPER AMAN (NULL-SAFE & STORAGE-SAFE)
+     * ============================================================ */
+    const state = {
+      user: null,
+      gasUrl: '',
+      currentTable: '',
+      currentTitle: '',
+      editId: null,
+      db: {},
+      templatesDownloaded: {},
+      adminOverride: {}
+    };
+
+    let chartMainInstance = null;
+    let chartKasInstance = null;
+
+    function byId(id) { return document.getElementById(id); }
+    function safeSetText(id, val) { const el = byId(id); if (el) el.textContent = String(val ?? ''); }
+    function safeSetHtml(id, html) { const el = byId(id); if (el) el.innerHTML = html; }
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function uid(prefix) {
+      return (prefix || 'ID') + '-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    }
+    function hitungUsia(tglLahir) {
+      if (!tglLahir || typeof tglLahir !== 'string') return '-';
+      const match = tglLahir.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return '-';
+      const birthYear = parseInt(match[1], 10);
+      const birthMonth = parseInt(match[2], 10) - 1;
+      const birthDay = parseInt(match[3], 10);
+      const birthDate = new Date(birthYear, birthMonth, birthDay);
+      if (isNaN(birthDate.getTime()) || birthDate.getFullYear() !== birthYear || birthDate.getMonth() !== birthMonth || birthDate.getDate() !== birthDay) {
+        return '-';
+      }
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (birthDate > today) return '-';
+
+      let years = today.getFullYear() - birthYear;
+      let months = today.getMonth() - birthMonth;
+      let days = today.getDate() - birthDay;
+
+      if (days < 0) {
+        months--;
+        const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+        days += prevMonthDays;
+      }
+      if (months < 0) {
+        years--;
+        months += 12;
+      }
+      return `${years} tahun ${months} bulan ${days} hari`;
+    }
+    function showToast(msg, isError) {
+      const box = byId('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.style.background = isError ? '#C62828' : '#2E7D32';
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+    function setLoader(on) {
+      const el = byId('globalLoader');
+      if (el) el.classList.toggle('hidden', !on);
+    }
+    function safeDestroyCharts() {
+      try {
+        if (chartMainInstance && typeof chartMainInstance.destroy === 'function') {
+          chartMainInstance.destroy();
+          chartMainInstance = null;
+        }
+        if (chartKasInstance && typeof chartKasInstance.destroy === 'function') {
+          chartKasInstance.destroy();
+          chartKasInstance = null;
+        }
+      } catch (err) {
+        console.warn('Chart destroy warning:', err);
+      }
+    }
+
+    function loadStorage() {
+      try {
+        const rawDb = localStorage.getItem(STORAGE_KEYS.DB);
+        state.db = rawDb ? JSON.parse(rawDb) : {};
+      } catch (_) { state.db = {}; }
+      Object.keys(DB_SCHEMA).forEach(tbl => {
+        if (!Array.isArray(state.db[tbl])) state.db[tbl] = [];
+      });
+
+      if (state.db.IDENTITAS_GUDEP.length === 0) {
+        state.db.IDENTITAS_GUDEP.push({
+          id: uid('IDN'),
+          nama_sekolah: 'SMP Negeri 5 Adiwerna',
+          alamat_sekolah: 'Kabupaten Tegal, Jawa Tengah',
+          nama_gudep_pa: 'Gugus Depan Putra',
+          no_gudep_pa: '04.141',
+          nama_gudep_pi: 'Gugus Depan Putri',
+          no_gudep_pi: '04.142',
+          kwarran: 'Adiwerna',
+          kwarcab: 'Tegal',
+          kwarda: 'Jawa Tengah',
+          tahun_pelajaran: '2026/2027',
+          nama_ka_gudep: 'Ketua Gudep',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          is_deleted: 'FALSE'
+        });
+      }
+      if (state.db.USERS.length === 0) {
+        DEMO_USERS.forEach(u => {
+          state.db.USERS.push({
+            id: uid('USR'), username: u.username, nama_lengkap: u.nama_lengkap,
+            role: u.role, jabatan: u.jabatan, status: 'Aktif',
+            created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_deleted: 'FALSE'
+          });
+        });
+      }
+
+      try {
+        const rawTpl = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
+        state.templatesDownloaded = rawTpl ? JSON.parse(rawTpl) : {};
+      } catch (_) { state.templatesDownloaded = {}; }
+
+      try {
+        state.gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
+        const urlEl = byId('gasUrlInput');
+        if (urlEl) urlEl.value = state.gasUrl;
+      } catch (_) {}
+
+      saveDb();
+    }
+
+    function saveDb() {
+      try { localStorage.setItem(STORAGE_KEYS.DB, JSON.stringify(state.db)); } catch (err) {
+        console.warn('localStorage save warning:', err);
+      }
+    }
+    function saveTemplatesState() {
+      try { localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(state.templatesDownloaded)); } catch (_) {}
+    }
+
+    function getRows(table) {
+      const list = state.db[table] || [];
+      return list.filter(r => String(r.is_deleted || 'FALSE').toUpperCase() !== 'TRUE');
+    }
+    function getIdentitas() {
+      return getRows('IDENTITAS_GUDEP')[0] || { nama_sekolah: 'SMP Negeri 5 Adiwerna', tahun_pelajaran: '2026/2027' };
+    }
+    function addLog(aksi, tabel, recordId, detail) {
+      if (!Array.isArray(state.db.LOG_AKTIVITAS)) state.db.LOG_AKTIVITAS = [];
+      state.db.LOG_AKTIVITAS.unshift({
+        id: uid('LOG'),
+        timestamp: new Date().toISOString(),
+        username: state.user ? state.user.username : 'system',
+        role: state.user ? state.user.role : 'SYSTEM',
+        aksi, tabel, record_id: recordId || '-', detail: detail || ''
+      });
+      if (state.db.LOG_AKTIVITAS.length > 200) state.db.LOG_AKTIVITAS.length = 200;
+    }
+
+    /* ============================================================
+     * 3. LOGIN & QUICK LOGIN 5 PERAN
+     * ============================================================ */
+    function renderQuickLogin() {
+      const grid = byId('quickLoginGrid');
+      if (!grid) return;
+      grid.innerHTML = DEMO_USERS.map((u, idx) => {
+        const span = idx === DEMO_USERS.length - 1 ? 'sm:col-span-2' : '';
+        return `
+          <button type="button" onclick="quickLogin('${esc(u.username)}','${esc(u.password)}')"
+            class="${span} flex items-center gap-2.5 rounded-xl border border-[#D7CCC8] bg-white hover:bg-[#E8F5E9] hover:border-[#2E7D32] px-3 py-2 text-left shadow-sm transition active:scale-[0.98]">
+            <span class="w-8 h-8 rounded-lg bg-[#EFEBE9] flex items-center justify-center text-base shrink-0">${u.icon}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs font-bold text-[#4E342E] truncate">${esc(u.role)}</span>
+              <span class="block text-[10px] text-stone-500 truncate">@${esc(u.username)}</span>
+            </span>
+            <span class="text-xs font-bold text-[#2E7D32]">→</span>
+          </button>`;
+      }).join('');
+    }
+
+    function quickLogin(username, password) {
+      const uEl = byId('loginUser');
+      const pEl = byId('loginPass');
+      if (uEl) uEl.value = username;
+      if (pEl) pEl.value = password;
+      doLogin();
+    }
+
+    function togglePasswordVisibility() {
+      const pEl = byId('loginPass');
+      const btn = byId('pwToggleBtn');
+      if (!pEl) return;
+      const isPass = pEl.type === 'password';
+      pEl.type = isPass ? 'text' : 'password';
+      if (btn) btn.textContent = isPass ? 'Tutup' : 'Lihat';
+    }
+
+    function doLogin() {
+      const u = (byId('loginUser')?.value || '').trim().toLowerCase();
+      const p = byId('loginPass')?.value || '';
+      const gas = (byId('gasUrlInput')?.value || '').trim();
+      const found = DEMO_USERS.find(x => x.username === u && x.password === p);
+      if (!found) {
+        return showToast('Username atau password salah. Gunakan tombol Login Cepat (password: 123).', true);
+      }
+      state.user = { username: found.username, role: found.role, nama_lengkap: found.nama_lengkap, jabatan: found.jabatan };
+      state.gasUrl = gas;
+      try {
+        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.user));
+        localStorage.setItem(STORAGE_KEYS.GAS_URL, gas);
+      } catch (_) {}
+      enterApp();
+    }
+
+    function doLogout() {
+      try { localStorage.removeItem(STORAGE_KEYS.SESSION); } catch (_) {}
+      state.user = null;
+      safeDestroyCharts();
+      byId('appScreen')?.classList.add('hidden');
+      byId('loginScreen')?.classList.remove('hidden');
+      showToast('Anda telah keluar.');
+    }
+
+    function enterApp() {
+      const idn = getIdentitas();
+      byId('loginScreen')?.classList.add('hidden');
+      byId('appScreen')?.classList.remove('hidden');
+      safeSetText('brandSchool', idn.nama_sekolah || 'SMP Negeri 5 Adiwerna');
+      safeSetText('tpBadge', 'TP ' + (idn.tahun_pelajaran || '2026/2027'));
+      safeSetText('userBadge', `${state.user.nama_lengkap} (${state.user.role})`);
+      safeSetText('connStatusText', state.gasUrl ? 'Terhubung ke GAS /exec (dengan cache lokal)' : 'Mode Lokal (localStorage Sandbox)');
+      renderNav();
+      showDashboard();
+      if (localStorage.getItem(STORAGE_KEYS.DEMO) === '1') {
+        byId('demoBanner')?.classList.remove('hidden');
+      }
+      if (window.innerWidth <= 768) closeSidebar();
+    }
+
+    /* ============================================================
+     * 4. SIDEBAR, ACTIVE HIGHLIGHT & SWIPE GESTURE
+     * ============================================================ */
+    function renderNav() {
+      const nav = byId('dynamicNav');
+      if (!nav) return;
+      const groupsHtml = MENU_GROUPS.map(g =>
+        `<div class="nav-group">${esc(g.group)}</div>` +
+        g.items.map(([tbl, lbl]) =>
+          `<button type="button" data-nav="TBL:${tbl}" onclick="openTable('${tbl}','${esc(lbl)}')" class="nav-item"><span>📄</span><span class="truncate">${esc(lbl)}</span></button>`
+        ).join('')
+      ).join('');
+      const extraHtml = `
+        <div class="nav-group">Modul Terpadu</div>
+        <button type="button" data-nav="KOP_KWITANSI" onclick="openKopKwitansi()" class="nav-item"><span>🧾</span><span class="truncate">Kop &amp; Kwitansi Rangkap 2</span></button>
+        <button type="button" data-nav="SKU_CHECKLIST" onclick="openChecklistSku()" class="nav-item"><span>✅</span><span class="truncate">Checklist SKU / SKK / SPG</span></button>
+        <button type="button" data-nav="IMPORT_ROLLOVER" onclick="openImportRollover()" class="nav-item"><span>📥</span><span class="truncate">Import Excel &amp; Ganti TA</span></button>`;
+      nav.innerHTML = groupsHtml + extraHtml;
+    }
+
+    function setActiveNav(key) {
+      document.querySelectorAll('.nav-item[data-nav]').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-nav') === key);
+      });
+    }
+
+    function openSidebar() {
+      const sb = byId('appSidebar');
+      const bd = byId('sidebarBackdrop');
+      if (sb) sb.classList.remove('collapsed');
+      if (bd && window.innerWidth <= 768) bd.classList.add('show');
+    }
+    function closeSidebar() {
+      const sb = byId('appSidebar');
+      const bd = byId('sidebarBackdrop');
+      if (sb) sb.classList.add('collapsed');
+      if (bd) bd.classList.remove('show');
+    }
+    function toggleSidebar() {
+      const sb = byId('appSidebar');
+      if (!sb) return;
+      if (sb.classList.contains('collapsed')) openSidebar(); else closeSidebar();
+    }
+
+    function initSwipeSidebar() {
+      let startX = 0, startY = 0, active = false;
+      document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const target = e.target;
+        if (target && target.closest && target.closest('input, select, textarea, .table-scroll')) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        active = true;
+      }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        if (!active || !e.changedTouches || !e.changedTouches.length) return;
+        active = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dy) >= Math.abs(dx)) return;
+        const sb = byId('appSidebar');
+        if (!sb) return;
+        if (dx < -55 && !sb.classList.contains('collapsed')) {
+          closeSidebar();
+        } else if (dx > 55 && startX <= 36 && sb.classList.contains('collapsed')) {
+          openSidebar();
+        }
+      }, { passive: true });
+    }
+
+    /* ============================================================
+     * 5. DASHBOARD (CHART.JS AMAN)
+     * ============================================================ */
+    function showDashboard() {
+      safeDestroyCharts();
+      setActiveNav('DASHBOARD');
+      safeSetText('pageTitle', 'Dashboard Utama');
+      if (window.innerWidth <= 768) closeSidebar();
+
+      const anggota = getRows('DATA_ANGGOTA').filter(a => (a.status_anggota || 'Aktif') === 'Aktif');
+      const pa = anggota.filter(a => String(a.jenis_kelamin).toUpperCase() === 'L').length;
+      const pi = anggota.filter(a => String(a.jenis_kelamin).toUpperCase() === 'P').length;
+      const regu = getRows('DATA_REGU').length;
+      const pembina = getRows('DATA_PEMBINA').length;
+      const presensi = getRows('PRESENSI');
+      const hadir = presensi.filter(p => String(p.status_hadir).toLowerCase() === 'hadir').length;
+      const pctHadir = presensi.length ? Math.round((hadir / presensi.length) * 100) : 0;
+      const skuLulus = getRows('DATA_SKU').filter(s => String(s.status_lulus).toLowerCase() === 'lulus').length;
+      const inv = getRows('INVENTARIS').length;
+      const sm = getRows('SURAT_MASUK').length;
+      const sk = getRows('SURAT_KELUAR').length;
+      const proker = getRows('PROGRAM_KERJA');
+      const prokerSelesai = proker.filter(p => String(p.status_pelaksanaan).toLowerCase() === 'selesai').length;
+      const prokerBelum = proker.length - prokerSelesai;
+
+      let pemasukan = 0, pengeluaran = 0;
+      getRows('KAS').forEach(k => {
+        const n = Number(k.nominal) || 0;
+        if (['pemasukan', 'saldo awal'].includes(String(k.jenis).toLowerCase())) pemasukan += n;
+        else pengeluaran += n;
+      });
+      const saldo = pemasukan - pengeluaran;
+      const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+
+      safeSetHtml('mainContent', `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#2E7D32]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${pa} / ${pi}</div>
+            <div class="text-xs text-stone-500">Putra / Putri</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#8D6E63]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${anggota.length}</div>
+            <div class="text-xs text-stone-500">Total Anggota Aktif</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#2E7D32]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${regu}</div>
+            <div class="text-xs text-stone-500">Jumlah Regu</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#8D6E63]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${pembina}</div>
+            <div class="text-xs text-stone-500">Jumlah Pembina</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#2E7D32]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${pctHadir}%</div>
+            <div class="text-xs text-stone-500">Kehadiran Latihan</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#8D6E63]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${skuLulus}</div>
+            <div class="text-xs text-stone-500">Butir SKU Lulus</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#2E7D32]">
+            <div class="text-lg sm:text-xl font-extrabold text-[#4E342E] truncate">${rp(saldo)}</div>
+            <div class="text-xs text-stone-500">Saldo Kas Gudep</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-[#C62828]">
+            <div class="text-xl font-extrabold text-[#4E342E]">${inv}</div>
+            <div class="text-xs text-stone-500">Item Inventaris</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm">
+            <h3 class="text-sm font-bold text-[#4E342E] mb-3">Ringkasan Anggota, Persuratan &amp; Proker</h3>
+            <div class="h-64 relative"><canvas id="chartMain"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm">
+            <h3 class="text-sm font-bold text-[#4E342E] mb-3">Ringkasan Keuangan</h3>
+            <div class="h-64 relative"><canvas id="chartKas"></canvas></div>
+          </div>
+        </div>
+      `);
+
+      if (typeof Chart !== 'undefined') {
+        try {
+          const c1 = byId('chartMain');
+          if (c1) {
+            chartMainInstance = new Chart(c1, {
+              type: 'bar',
+              data: {
+                labels: ['Putra', 'Putri', 'Surat Masuk', 'Surat Keluar', 'Proker Selesai', 'Proker Belum'],
+                datasets: [{
+                  label: 'Jumlah',
+                  data: [pa, pi, sm, sk, prokerSelesai, prokerBelum],
+                  backgroundColor: ['#2E7D32', '#8D6E63', '#1565C0', '#C62828', '#388E3C', '#F9A825'],
+                  borderRadius: 6
+                }]
+              },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+          }
+          const c2 = byId('chartKas');
+          if (c2) {
+            chartKasInstance = new Chart(c2, {
+              type: 'doughnut',
+              data: {
+                labels: ['Pemasukan', 'Pengeluaran', 'Saldo'],
+                datasets: [{
+                  data: [pemasukan, pengeluaran, Math.max(0, saldo)],
+                  backgroundColor: ['#2E7D32', '#C62828', '#8D6E63']
+                }]
+              },
+              options: { responsive: true, maintainAspectRatio: false }
+            });
+          }
+        } catch (err) {
+          console.warn('Chart render warning:', err);
+        }
+      }
+    }
+
+    /* ============================================================
+     * 6. CRUD 35 TABEL + TEMPLATE-GATED EXCEL IMPORT/EXPORT
+     * ============================================================ */
+    function isTemplateReady(table) {
+      return Boolean(state.templatesDownloaded[table] || state.adminOverride[table]);
+    }
+
+    function openTable(table, title) {
+      safeDestroyCharts();
+      state.currentTable = table;
+      state.currentTitle = title;
+      setActiveNav('TBL:' + table);
+      safeSetText('pageTitle', title);
+      if (window.innerWidth <= 768) closeSidebar();
+      if (table === 'PRESENSI') {
+        openPresensiMenu();
+        return;
+      }
+      renderTableView(table, title);
+    }
+
+    /* ============================================================
+     * 6B. PRESENSI LATIHAN CEPAT (MASSAL) UNTUK 100+ ANGGOTA
+     * ============================================================ */
+    const presensiState = {
+      activeTab: 'fast',
+      tgl: '',
+      tempat: 'Lapangan Sekolah',
+      semester: 'Ganjil',
+      tp: '',
+      search: '',
+      kelas: '',
+      regu: '',
+      jk: '',
+      onlyUnfilled: false,
+      draft: {} // { [anggota_id]: { status_hadir: 'Hadir'|'Izin'|'Sakit'|'Alpha'|'', keterangan: '' } }
+    };
+
+    function getMemberReguMap() {
+      const reguById = {};
+      getRows('DATA_REGU').forEach(r => { reguById[r.id] = r; });
+      const map = {};
+      getRows('ANGGOTA_REGU').forEach(ar => {
+        if ((ar.status || 'Aktif') !== 'Aktif') return;
+        const r = reguById[ar.regu_id];
+        if (r) map[ar.anggota_id] = { regu_id: r.id, nama_regu: r.nama_regu };
+      });
+      return map;
+    }
+
+    function openPresensiMenu(tab) {
+      if (tab) presensiState.activeTab = tab;
+      if (!presensiState.tgl) presensiState.tgl = new Date().toISOString().slice(0, 10);
+      if (!presensiState.tp) presensiState.tp = getIdentitas().tahun_pelajaran || '2026/2027';
+      loadPresensiDraftForDate(presensiState.tgl);
+
+      const isFast = presensiState.activeTab === 'fast';
+      safeSetHtml('mainContent', `
+        <div class="mb-3 flex flex-wrap gap-2 no-print">
+          <button type="button" onclick="switchPresensiTab('fast')"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm ${isFast ? 'bg-[#2E7D32] text-white' : 'bg-white text-[#4E342E] border border-[#D7CCC8] hover:bg-[#EFEBE9]'}">
+            ⚡ Input Cepat (Massal)
+          </button>
+          <button type="button" onclick="switchPresensiTab('history')"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm ${!isFast ? 'bg-[#4E342E] text-white' : 'bg-white text-[#4E342E] border border-[#D7CCC8] hover:bg-[#EFEBE9]'}">
+            📋 Riwayat &amp; Rekap Tabel
+          </button>
+        </div>
+        <div id="presensiTabBody"></div>
+      `);
+
+      if (isFast) {
+        renderPresensiFastView();
+      } else {
+        // Render existing CRUD table view inside #presensiTabBody
+        renderPresensiHistoryView();
+      }
+    }
+
+    function switchPresensiTab(tab) {
+      presensiState.activeTab = tab;
+      openPresensiMenu(tab);
+    }
+
+    function loadPresensiDraftForDate(tgl) {
+      const draft = {};
+      getRows('PRESENSI').forEach(p => {
+        if (String(p.tgl_latihan || '') === String(tgl)) {
+          draft[p.anggota_id] = {
+            status_hadir: p.status_hadir || '',
+            keterangan: p.keterangan || ''
+          };
+          if (p.tempat_latihan) presensiState.tempat = p.tempat_latihan;
+          if (p.semester) presensiState.semester = p.semester;
+          if (p.tahun_pelajaran) presensiState.tp = p.tahun_pelajaran;
+        }
+      });
+      presensiState.draft = draft;
+    }
+
+    function onPresensiDateChange(val) {
+      presensiState.tgl = val || new Date().toISOString().slice(0, 10);
+      loadPresensiDraftForDate(presensiState.tgl);
+      renderPresensiFastView();
+    }
+
+    function getFilteredPresensiMembers() {
+      const reguMap = getMemberReguMap();
+      const q = (presensiState.search || '').toLowerCase().trim();
+      return getRows('DATA_ANGGOTA')
+        .filter(a => (a.status_anggota || 'Aktif') === 'Aktif')
+        .map(a => ({
+          ...a,
+          _regu_id: reguMap[a.id]?.regu_id || '',
+          _nama_regu: reguMap[a.id]?.nama_regu || '-'
+        }))
+        .filter(a => {
+          if (q) {
+            const matchNama = String(a.nama_lengkap || '').toLowerCase().includes(q);
+            const matchInduk = String(a.no_induk || '').toLowerCase().includes(q);
+            if (!matchNama && !matchInduk) return false;
+          }
+          if (presensiState.kelas && String(a.kelas || '') !== presensiState.kelas) return false;
+          if (presensiState.regu && String(a._regu_id || '') !== presensiState.regu) return false;
+          if (presensiState.jk && String(a.jenis_kelamin || '').toUpperCase() !== presensiState.jk) return false;
+          if (presensiState.onlyUnfilled) {
+            const st = presensiState.draft[a.id]?.status_hadir || '';
+            if (st) return false;
+          }
+          return true;
+        });
+    }
+
+    function renderPresensiFastView() {
+      const regus = getRows('DATA_REGU');
+      const allActive = getRows('DATA_ANGGOTA').filter(a => (a.status_anggota || 'Aktif') === 'Aktif');
+      const kelasSet = new Set(DROPDOWN_OPTIONS.kelas);
+      allActive.forEach(a => { if (a.kelas) kelasSet.add(a.kelas); });
+      const kelasList = Array.from(kelasSet).sort();
+
+      safeSetHtml('presensiTabBody', `
+        <div class="bg-white rounded-2xl p-4 shadow-sm mb-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-bold text-[#4E342E] mb-1">Tanggal Latihan</label>
+              <input type="date" id="prsTgl" value="${esc(presensiState.tgl)}" onchange="onPresensiDateChange(this.value)" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#4E342E] mb-1">Tempat Latihan</label>
+              <input type="text" id="prsTempat" value="${esc(presensiState.tempat)}" oninput="presensiState.tempat=this.value" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#4E342E] mb-1">Semester</label>
+              <select id="prsSemester" onchange="presensiState.semester=this.value" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white">
+                <option value="Ganjil" ${presensiState.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                <option value="Genap" ${presensiState.semester === 'Genap' ? 'selected' : ''}>Genap</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#4E342E] mb-1">Tahun Pelajaran</label>
+              <input type="text" id="prsTp" value="${esc(presensiState.tp)}" oninput="presensiState.tp=this.value" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-3 border-t border-stone-200">
+            <input type="text" value="${esc(presensiState.search)}" oninput="presensiState.search=this.value;renderPresensiRows()" placeholder="Cari nama / no induk..." class="rounded-xl border border-[#D7CCC8] px-3 py-2 text-xs lg:col-span-2" />
+            <select onchange="presensiState.kelas=this.value;renderPresensiRows()" class="rounded-xl border border-[#D7CCC8] px-3 py-2 text-xs bg-white">
+              <option value="">Semua Kelas</option>
+              ${kelasList.map(k => `<option value="${esc(k)}" ${presensiState.kelas === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
+            </select>
+            <select onchange="presensiState.regu=this.value;renderPresensiRows()" class="rounded-xl border border-[#D7CCC8] px-3 py-2 text-xs bg-white">
+              <option value="">Semua Regu</option>
+              ${regus.map(r => `<option value="${esc(r.id)}" ${presensiState.regu === r.id ? 'selected' : ''}>${esc(r.nama_regu)}</option>`).join('')}
+            </select>
+            <select onchange="presensiState.jk=this.value;renderPresensiRows()" class="rounded-xl border border-[#D7CCC8] px-3 py-2 text-xs bg-white">
+              <option value="">Semua JK (L/P)</option>
+              <option value="L" ${presensiState.jk === 'L' ? 'selected' : ''}>Putra (L)</option>
+              <option value="P" ${presensiState.jk === 'P' ? 'selected' : ''}>Putri (P)</option>
+            </select>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#4E342E] cursor-pointer">
+              <input type="checkbox" ${presensiState.onlyUnfilled ? 'checked' : ''} onchange="presensiState.onlyUnfilled=this.checked;renderPresensiRows()" class="w-4 h-4 accent-[#2E7D32]" />
+              Tampilkan hanya belum diisi
+            </label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="markAllVisiblePresensi('Hadir')" class="px-3 py-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] border border-[#2E7D32]/30 text-xs font-bold hover:bg-green-100">✅ Semua Hadir</button>
+              <button type="button" onclick="markAllVisiblePresensi('')" class="px-3 py-2 rounded-xl bg-white text-[#4E342E] border border-[#D7CCC8] text-xs font-bold hover:bg-[#EFEBE9]">Kosongkan</button>
+              <button type="button" onclick="savePresensiBatch()" class="px-4 py-2 rounded-xl bg-[#2E7D32] text-white text-xs font-bold hover:bg-[#1B5E20] shadow-sm">💾 Simpan Presensi</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="presensiBadges" class="flex flex-wrap gap-2 mb-3"></div>
+
+        <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#E8F5E9] text-[#4E342E]">
+                  <th class="p-2 font-bold border-b border-[#D7CCC8] w-10">NO</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8] min-w-[170px]">NAMA &amp; NO INDUK</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8]">KELAS</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8]">REGU</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8]">JK</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8] min-w-[190px]">STATUS KEHADIRAN (H/I/S/A)</th>
+                  <th class="p-2 font-bold border-b border-[#D7CCC8] min-w-[130px]">KET.</th>
+                </tr>
+              </thead>
+              <tbody id="presensiFastBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `);
+      renderPresensiRows();
+    }
+
+    function renderPresensiRows() {
+      const members = getFilteredPresensiMembers();
+      let cntH = 0, cntI = 0, cntS = 0, cntA = 0, cntEmpty = 0;
+      members.forEach(a => {
+        const st = presensiState.draft[a.id]?.status_hadir || '';
+        if (st === 'Hadir') cntH++;
+        else if (st === 'Izin') cntI++;
+        else if (st === 'Sakit') cntS++;
+        else if (st === 'Alpha') cntA++;
+        else cntEmpty++;
+      });
+
+      safeSetHtml('presensiBadges', `
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white text-[#4E342E] border border-[#D7CCC8]">Total: ${members.length}</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32]">Hadir (H): ${cntH}</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">Izin (I): ${cntI}</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700">Sakit (S): ${cntS}</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-[#C62828]">Alpha (A): ${cntA}</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-600">Belum Diisi: ${cntEmpty}</span>
+      `);
+
+      if (!members.length) {
+        safeSetHtml('presensiFastBody', `<tr><td colspan="7" class="text-center text-stone-400 py-8">Tidak ada anggota aktif yang cocok dengan filter.</td></tr>`);
+        return;
+      }
+
+      const btnClass = (active, activeCls) =>
+        `w-9 h-9 rounded-lg font-extrabold text-xs border transition active:scale-95 ${active ? activeCls : 'bg-white text-stone-500 border-[#D7CCC8] hover:bg-stone-50'}`;
+
+      safeSetHtml('presensiFastBody', members.map((a, idx) => {
+        const d = presensiState.draft[a.id] || { status_hadir: '', keterangan: '' };
+        const st = d.status_hadir || '';
+        return `
+          <tr class="border-b border-stone-100 hover:bg-[#EFEBE9]/40">
+            <td class="p-2 text-stone-500 font-semibold">${idx + 1}</td>
+            <td class="p-2">
+              <div class="font-bold text-[#4E342E]">${esc(a.nama_lengkap)}</div>
+              <div class="text-[10px] text-stone-500">${esc(a.no_induk || '-')}</div>
+            </td>
+            <td class="p-2 whitespace-nowrap">${esc(a.kelas || '-')}</td>
+            <td class="p-2 whitespace-nowrap">${esc(a._nama_regu)}</td>
+            <td class="p-2 whitespace-nowrap font-bold">${esc(a.jenis_kelamin || '-')}</td>
+            <td class="p-2">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="setPresensiStatus('${esc(a.id)}','Hadir')" class="${btnClass(st === 'Hadir', 'bg-[#2E7D32] text-white border-[#2E7D32]')}" title="Hadir">H</button>
+                <button type="button" onclick="setPresensiStatus('${esc(a.id)}','Izin')" class="${btnClass(st === 'Izin', 'bg-blue-600 text-white border-blue-600')}" title="Izin">I</button>
+                <button type="button" onclick="setPresensiStatus('${esc(a.id)}','Sakit')" class="${btnClass(st === 'Sakit', 'bg-amber-500 text-white border-amber-500')}" title="Sakit">S</button>
+                <button type="button" onclick="setPresensiStatus('${esc(a.id)}','Alpha')" class="${btnClass(st === 'Alpha', 'bg-[#C62828] text-white border-[#C62828]')}" title="Alpha">A</button>
+              </div>
+            </td>
+            <td class="p-2">
+              <input type="text" value="${esc(d.keterangan || '')}" oninput="setPresensiKet('${esc(a.id)}',this.value)" placeholder="Ket." class="w-full rounded-lg border border-[#D7CCC8] px-2 py-1.5 text-xs" />
+            </td>
+          </tr>`;
+      }).join(''));
+    }
+
+    function setPresensiStatus(anggotaId, status) {
+      const cur = presensiState.draft[anggotaId] || { status_hadir: '', keterangan: '' };
+      cur.status_hadir = cur.status_hadir === status ? '' : status;
+      presensiState.draft[anggotaId] = cur;
+      renderPresensiRows();
+    }
+
+    function setPresensiKet(anggotaId, ket) {
+      const cur = presensiState.draft[anggotaId] || { status_hadir: '', keterangan: '' };
+      cur.keterangan = ket;
+      presensiState.draft[anggotaId] = cur;
+    }
+
+    function markAllVisiblePresensi(status) {
+      const members = getFilteredPresensiMembers();
+      members.forEach(a => {
+        const cur = presensiState.draft[a.id] || { status_hadir: '', keterangan: '' };
+        cur.status_hadir = status;
+        presensiState.draft[a.id] = cur;
+      });
+      renderPresensiRows();
+      showToast(status ? `Ditandai ${status} untuk ${members.length} anggota yang ditampilkan.` : `Dikosongkan ${members.length} anggota yang ditampilkan.`);
+    }
+
+    function savePresensiBatch() {
+      const tgl = presensiState.tgl || new Date().toISOString().slice(0, 10);
+      const tempat = presensiState.tempat || 'Lapangan Sekolah';
+      const semester = presensiState.semester || 'Ganjil';
+      const tp = presensiState.tp || getIdentitas().tahun_pelajaran || '2026/2027';
+      const reguMap = getMemberReguMap();
+      const now = new Date().toISOString();
+
+      let saved = 0;
+      Object.keys(presensiState.draft).forEach(anggotaId => {
+        const entry = presensiState.draft[anggotaId];
+        if (!entry || !entry.status_hadir) return;
+        const payload = {
+          tgl_latihan: tgl,
+          tempat_latihan: tempat,
+          anggota_id: anggotaId,
+          regu_id: reguMap[anggotaId]?.regu_id || '',
+          status_hadir: entry.status_hadir,
+          keterangan: entry.keterangan || '',
+          tahun_pelajaran: tp,
+          semester,
+          updated_at: now,
+          is_deleted: 'FALSE'
+        };
+        const idx = (state.db.PRESENSI || []).findIndex(r =>
+          String(r.is_deleted || 'FALSE').toUpperCase() !== 'TRUE' &&
+          String(r.tgl_latihan || '') === String(tgl) &&
+          String(r.anggota_id || '') === String(anggotaId)
+        );
+        if (idx >= 0) {
+          state.db.PRESENSI[idx] = Object.assign({}, state.db.PRESENSI[idx], payload);
+        } else {
+          state.db.PRESENSI.push(Object.assign({ id: uid('PRS'), created_at: now }, payload));
+        }
+        saved++;
+      });
+
+      if (!saved) return showToast('Belum ada status kehadiran yang dipilih untuk disimpan.', true);
+      addLog('BATCH_UPSERT', 'PRESENSI', tgl, `Simpan ${saved} presensi latihan tanggal ${tgl}`);
+      saveDb();
+      showToast(`Berhasil menyimpan ${saved} data presensi tanggal ${tgl}.`);
+    }
+
+    function renderPresensiHistoryView() {
+      const tempMain = byId('presensiTabBody');
+      if (!tempMain) return;
+      renderTableView('PRESENSI', 'Presensi Latihan');
+      const tableHtml = byId('mainContent')?.innerHTML || '';
+      openPresensiMenu('history');
+      safeSetHtml('presensiTabBody', tableHtml);
+    }
+
+    function renderTableView(table, title) {
+      const rows = getRows(table);
+      const cols = (DB_SCHEMA[table] || []).filter(c => !['created_at', 'updated_at', 'is_deleted'].includes(c));
+      if (table === 'DATA_ANGGOTA') {
+        const tglIdx = cols.indexOf('tgl_lahir');
+        if (tglIdx !== -1 && !cols.includes('usia')) {
+          cols.splice(tglIdx + 1, 0, 'usia');
+        }
+      }
+      const ready = isTemplateReady(table);
+      const isAdmin = state.user && state.user.role === 'Admin';
+
+      const gateBanner = ready
+        ? `<div class="mb-3 px-3 py-2 rounded-xl bg-[#E8F5E9] border border-[#2E7D32]/30 text-xs text-[#1B5E20] flex flex-wrap items-center justify-between gap-2">
+            <span>✅ Template <strong>TEMPLATE_${esc(table)}.xlsx</strong> sudah siap — tombol Import Excel terbuka.</span>
+            <button type="button" onclick="downloadTemplateExcel('${table}')" class="underline font-bold">Unduh Ulang</button>
+          </div>`
+        : `<div class="mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs text-[#4E342E] flex flex-wrap items-center justify-between gap-2">
+            <span>⚠️ Untuk import data <strong>${esc(table)}</strong>, wajib unduh format Excel resmi terlebih dahulu.</span>
+            <div class="flex gap-2">
+              <button type="button" onclick="downloadTemplateExcel('${table}')" class="px-2.5 py-1 rounded-lg bg-[#4E342E] text-white font-semibold">Unduh Template</button>
+              ${isAdmin ? `<button type="button" onclick="enableAdminOverride('${table}')" class="px-2.5 py-1 rounded-lg border border-[#C62828] text-[#C62828] font-semibold">Override Admin</button>` : ''}
+            </div>
+          </div>`;
+
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-4 shadow-sm">
+          ${gateBanner}
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 no-print">
+            <input id="tableSearch" type="text" oninput="filterCurrentTable()" placeholder="Cari di ${esc(title)}..." class="rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm min-w-[200px] flex-1 sm:flex-none" />
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="openCrudModal()" class="px-3 py-2 rounded-xl bg-[#2E7D32] text-white text-xs font-bold hover:bg-[#1B5E20]">+ Tambah</button>
+              <button type="button" onclick="downloadTemplateExcel('${table}')" class="px-3 py-2 rounded-xl bg-[#8D6E63] text-white text-xs font-bold hover:bg-[#4E342E]">Template Excel</button>
+              <button type="button" onclick="triggerImportExcel('${table}')" class="px-3 py-2 rounded-xl ${ready ? 'bg-[#4E342E] text-white hover:opacity-90' : 'bg-stone-200 text-stone-500 cursor-not-allowed'} text-xs font-bold">Import Excel</button>
+              <button type="button" onclick="exportTableExcel('${table}')" class="px-3 py-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] border border-[#2E7D32]/30 text-xs font-bold hover:bg-green-100">Export Excel</button>
+              <button type="button" onclick="window.print()" class="px-3 py-2 rounded-xl bg-white text-[#4E342E] border border-[#D7CCC8] text-xs font-bold hover:bg-[#EFEBE9]">Cetak / PDF</button>
+            </div>
+          </div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#E8F5E9] text-[#4E342E]">
+                  ${cols.map(c => `<th class="p-2.5 font-bold whitespace-nowrap border-b border-[#D7CCC8]">${esc(c.replace(/_/g, ' ').toUpperCase())}</th>`).join('')}
+                  <th class="p-2.5 font-bold whitespace-nowrap border-b border-[#D7CCC8] no-print">AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="crudTableBody">${buildTableRowsHtml(rows, cols)}</tbody>
+            </table>
+          </div>
+        </div>
+      `);
+    }
+
+    function buildTableRowsHtml(rows, cols) {
+      if (!rows.length) {
+        return `<tr><td colspan="${cols.length + 1}" class="text-center text-stone-400 py-8">Belum ada data. Klik "+ Tambah" atau gunakan Mode Uji Coba.</td></tr>`;
+      }
+      return rows.map(r => `
+        <tr class="hover:bg-[#EFEBE9]/40 border-b border-stone-100">
+          ${cols.map(c => `<td class="p-2.5 whitespace-nowrap">${esc(c === 'usia' ? hitungUsia(r.tgl_lahir) : (r[c] ?? ''))}</td>`).join('')}
+          <td class="p-2.5 whitespace-nowrap no-print">
+            <button type="button" onclick="openCrudModal('${esc(r.id)}')" class="px-2 py-1 rounded-lg border border-[#D7CCC8] text-[#4E342E] hover:bg-[#EFEBE9] font-semibold mr-1">Edit</button>
+            <button type="button" onclick="deleteCrudRecord('${esc(r.id)}')" class="px-2 py-1 rounded-lg bg-[#C62828] text-white hover:bg-red-800 font-semibold">Hapus</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function filterCurrentTable() {
+      const q = (byId('tableSearch')?.value || '').toLowerCase();
+      const cols = (DB_SCHEMA[state.currentTable] || []).filter(c => !['created_at', 'updated_at', 'is_deleted'].includes(c));
+      if (state.currentTable === 'DATA_ANGGOTA') {
+        const tglIdx = cols.indexOf('tgl_lahir');
+        if (tglIdx !== -1 && !cols.includes('usia')) {
+          cols.splice(tglIdx + 1, 0, 'usia');
+        }
+      }
+      const filtered = getRows(state.currentTable).filter(r => {
+        const matchesRaw = Object.values(r).some(v => String(v).toLowerCase().includes(q));
+        const matchesUsia = state.currentTable === 'DATA_ANGGOTA' && hitungUsia(r.tgl_lahir).toLowerCase().includes(q);
+        return matchesRaw || matchesUsia;
+      });
+      safeSetHtml('crudTableBody', buildTableRowsHtml(filtered, cols));
+    }
+
+    function openCrudModal(id) {
+      state.editId = id || null;
+      const table = state.currentTable;
+      const cols = (DB_SCHEMA[table] || []).filter(c => !['id', 'created_at', 'updated_at', 'is_deleted'].includes(c));
+      const ex = id ? (state.db[table] || []).find(r => r.id === id) || {} : {};
+      safeSetText('modalTitle', (id ? 'Edit ' : 'Tambah ') + state.currentTitle);
+
+      const fieldsHtml = cols.map(c => {
+        const label = esc(c.replace(/_/g, ' ').toUpperCase());
+        const val = ex[c] ?? '';
+        if (DROPDOWN_OPTIONS[c]) {
+          const opts = DROPDOWN_OPTIONS[c].map(o => `<option value="${esc(o)}" ${String(val) === o ? 'selected' : ''}>${esc(o)}</option>`).join('');
+          return `<div><label class="block text-[11px] font-bold text-[#4E342E] mb-1">${label}</label><select name="${esc(c)}" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white"><option value="">-- Pilih --</option>${opts}</select></div>`;
+        }
+        const type = c.startsWith('tgl_') ? 'date' : (c === 'nominal' || c === 'jumlah' || c === 'harga_perolehan' || c === 'persentase' ? 'number' : 'text');
+        return `<div><label class="block text-[11px] font-bold text-[#4E342E] mb-1">${label}</label><input name="${esc(c)}" type="${type}" value="${esc(val)}" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>`;
+      }).join('');
+
+      safeSetHtml('crudFormFields', fieldsHtml);
+      byId('crudModal')?.classList.remove('hidden');
+    }
+
+    function closeCrudModal() { byId('crudModal')?.classList.add('hidden'); }
+
+    function saveCrudRecord(e) {
+      e.preventDefault();
+      const form = e.target;
+      const data = {};
+      new FormData(form).forEach((v, k) => data[k] = v);
+      const table = state.currentTable;
+      const now = new Date().toISOString();
+
+      if (state.editId) {
+        const idx = (state.db[table] || []).findIndex(r => r.id === state.editId);
+        if (idx >= 0) {
+          state.db[table][idx] = Object.assign({}, state.db[table][idx], data, { updated_at: now });
+          addLog('UPDATE', table, state.editId, 'Perbarui data');
+        }
+      } else {
+        const id = uid(table.slice(0, 3));
+        state.db[table].push(Object.assign({ id, created_at: now, updated_at: now, is_deleted: 'FALSE' }, data));
+        addLog('CREATE', table, id, 'Tambah data baru');
+      }
+      saveDb();
+      closeCrudModal();
+      renderTableView(table, state.currentTitle);
+      showToast('Data berhasil disimpan.');
+    }
+
+    function deleteCrudRecord(id) {
+      const table = state.currentTable;
+      const idx = (state.db[table] || []).findIndex(r => r.id === id);
+      if (idx >= 0) {
+        state.db[table][idx].is_deleted = 'TRUE';
+        state.db[table][idx].updated_at = new Date().toISOString();
+        addLog('DELETE', table, id, 'Soft delete data');
+        saveDb();
+        renderTableView(table, state.currentTitle);
+        showToast('Data dihapus (soft delete).');
+      }
+    }
+
+    /* ============================================================
+     * 7. EXCEL TEMPLATE, EXPORT & TEMPLATE-GATED IMPORT
+     * ============================================================ */
+    function downloadTemplateExcel(table) {
+      if (typeof XLSX === 'undefined') return showToast('Library Excel belum termuat.', true);
+      const cols = (DB_SCHEMA[table] || []).filter(c => !['id', 'created_at', 'updated_at', 'is_deleted'].includes(c));
+      const sample = {};
+      cols.forEach(c => {
+        if (DROPDOWN_OPTIONS[c]) sample[c] = DROPDOWN_OPTIONS[c][0];
+        else if (c.startsWith('tgl_')) sample[c] = new Date().toISOString().slice(0, 10);
+        else if (c === 'tahun_pelajaran') sample[c] = getIdentitas().tahun_pelajaran || '2026/2027';
+        else sample[c] = 'Contoh ' + c.replace(/_/g, ' ');
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet([sample], { header: cols });
+      XLSX.utils.book_append_sheet(wb, ws, table.slice(0, 31));
+
+      const guide = Object.keys(DROPDOWN_OPTIONS).map(k => ({
+        Kolom: k,
+        Nilai_Diizinkan: DROPDOWN_OPTIONS[k].join(', ')
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(guide), 'Referensi_Panduan');
+
+      XLSX.writeFile(wb, `TEMPLATE_${table}.xlsx`);
+      state.templatesDownloaded[table] = new Date().toISOString();
+      saveTemplatesState();
+      showToast(`Template TEMPLATE_${table}.xlsx berhasil diunduh. Import Excel kini terbuka.`);
+      if (state.currentTable === table) renderTableView(table, state.currentTitle);
+    }
+
+    function enableAdminOverride(table) {
+      state.adminOverride[table] = true;
+      showToast(`Override Admin diaktifkan untuk ${table}.`);
+      if (state.currentTable === table) renderTableView(table, state.currentTitle);
+    }
+
+    function triggerImportExcel(table) {
+      if (!isTemplateReady(table)) {
+        return showToast(`Unduh TEMPLATE_${table}.xlsx terlebih dahulu sebelum melakukan import!`, true);
+      }
+      const inp = byId('globalExcelInput');
+      if (!inp) return;
+      inp.value = '';
+      inp.onchange = (ev) => processExcelImport(ev, table);
+      inp.click();
+    }
+
+    function processExcelImport(ev, table) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet);
+          if (!rows.length) return showToast('File Excel kosong.', true);
+
+          const requiredCols = (DB_SCHEMA[table] || []).filter(c => !['id', 'created_at', 'updated_at', 'is_deleted'].includes(c));
+          const fileHeaders = Object.keys(rows[0] || {});
+          const missing = requiredCols.filter(c => !fileHeaders.includes(c));
+          if (missing.length) {
+            return showToast(`Header tidak sesuai template. Kolom kurang: ${missing.slice(0, 4).join(', ')}`, true);
+          }
+
+          const now = new Date().toISOString();
+          let inserted = 0;
+          rows.forEach(r => {
+            state.db[table].push(Object.assign({ id: uid(table.slice(0, 3)), created_at: now, updated_at: now, is_deleted: 'FALSE' }, r));
+            inserted++;
+          });
+          addLog('IMPORT_EXCEL', table, '-', `Import ${inserted} baris dari ${file.name}`);
+          saveDb();
+          showToast(`Berhasil mengimpor ${inserted} data ke ${table}.`);
+          if (state.currentTable === table) renderTableView(table, state.currentTitle);
+        } catch (err) {
+          showToast('Gagal membaca file Excel: ' + (err.message || err), true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportTableExcel(table) {
+      if (typeof XLSX === 'undefined') return showToast('Library Excel belum termuat.', true);
+      let rows = getRows(table);
+      if (table === 'DATA_ANGGOTA') {
+        rows = rows.map(r => {
+          const out = {};
+          Object.keys(r).forEach(k => {
+            out[k] = r[k];
+            if (k === 'tgl_lahir') out.usia = hitungUsia(r.tgl_lahir);
+          });
+          if (!('usia' in out)) out.usia = hitungUsia(r.tgl_lahir);
+          return out;
+        });
+      }
+      const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, table.slice(0, 31));
+      XLSX.writeFile(wb, `${table}.xlsx`);
+      showToast(`Export ${table}.xlsx selesai.`);
+    }
+
+    /* ============================================================
+     * 8. KOP SURAT & KWITANSI RANGKAP 2 + TERBILANG
+     * ============================================================ */
+    function terbilangId(n) {
+      n = Math.floor(Math.abs(Number(n) || 0));
+      const h = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+      if (n < 12) return h[n];
+      if (n < 20) return terbilangId(n - 10) + ' Belas';
+      if (n < 100) return terbilangId(Math.floor(n / 10)) + ' Puluh ' + terbilangId(n % 10);
+      if (n < 200) return 'Seratus ' + terbilangId(n - 100);
+      if (n < 1000) return terbilangId(Math.floor(n / 100)) + ' Ratus ' + terbilangId(n % 100);
+      if (n < 2000) return 'Seribu ' + terbilangId(n - 1000);
+      if (n < 1000000) return terbilangId(Math.floor(n / 1000)) + ' Ribu ' + terbilangId(n % 1000);
+      return terbilangId(Math.floor(n / 1000000)) + ' Juta ' + terbilangId(n % 1000000);
+    }
+
+    function renderKopHtml() {
+      const id = getIdentitas();
+      return `
+        <div class="kop-box">
+          <div class="text-3xl">⚜️</div>
+          <div class="kop-text">
+            <div class="font-extrabold text-sm">GERAKAN PRAMUKA — PANGKALAN ${esc(String(id.nama_sekolah || 'SEKOLAH').toUpperCase())}</div>
+            <div class="text-xs">Gudep Putra: ${esc(id.no_gudep_pa || '-')} | Gudep Putri: ${esc(id.no_gudep_pi || '-')} | Kwarran ${esc(id.kwarran || '-')} - Kwarcab ${esc(id.kwarcab || '-')}</div>
+            <div class="text-[11px] text-stone-500">${esc(id.alamat_sekolah || '')}</div>
+          </div>
+          <div class="text-3xl">🏫</div>
+        </div>`;
+    }
+
+    function openKopKwitansi() {
+      safeDestroyCharts();
+      setActiveNav('KOP_KWITANSI');
+      safeSetText('pageTitle', 'Kop Surat & Kwitansi Rangkap 2');
+      if (window.innerWidth <= 768) closeSidebar();
+      const nextNo = 'KWT/' + new Date().getFullYear() + '/' + String(getRows('KWITANSI').length + 1).padStart(3, '0');
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-4 shadow-sm mb-4 no-print">
+          <h3 class="text-sm font-bold text-[#4E342E] mb-3">Generator Kwitansi Rangkap 2</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">No. Kwitansi</label><input id="kwtNo" value="${esc(nextNo)}" oninput="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Tanggal</label><input id="kwtTgl" type="date" value="${new Date().toISOString().slice(0,10)}" oninput="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Jenis</label><select id="kwtJenis" onchange="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white"><option>Pemasukan</option><option>Pengeluaran</option></select></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Nominal (Rp)</label><input id="kwtNominal" type="number" value="50000" oninput="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Diterima Dari / Dibayar Kepada</label><input id="kwtPihak" value="Bendahara Regu" oninput="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Untuk Pembayaran</label><input id="kwtUraian" value="Iuran Rutin / Kegiatan Penggalang" oninput="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Ukuran Kertas</label><select id="kwtPaper" onchange="refreshKwitansiPreview()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white"><option value="paper-a4">A4 (2 Rangkap)</option><option value="paper-small">Ukuran Kecil</option></select></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" onclick="saveKwitansiRecord()" class="px-4 py-2 rounded-xl bg-[#2E7D32] text-white text-xs font-bold hover:bg-[#1B5E20]">Simpan ke KWITANSI</button>
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-[#4E342E] text-white text-xs font-bold hover:opacity-90">Cetak / PDF</button>
+          </div>
+        </div>
+        <div id="kwtPreview" class="bg-white rounded-2xl p-4 shadow-sm"></div>
+      `);
+      refreshKwitansiPreview();
+    }
+
+    function refreshKwitansiPreview() {
+      const no = byId('kwtNo')?.value || '';
+      const tgl = byId('kwtTgl')?.value || '';
+      const jenis = byId('kwtJenis')?.value || 'Pemasukan';
+      const nom = Number(byId('kwtNominal')?.value || 0);
+      const pihak = byId('kwtPihak')?.value || '';
+      const uraian = byId('kwtUraian')?.value || '';
+      const paper = byId('kwtPaper')?.value || 'paper-a4';
+      const terbilang = nom ? (terbilangId(nom) + ' Rupiah') : 'Nol Rupiah';
+      const kaGudep = getIdentitas().nama_ka_gudep || 'Ketua Gudep';
+
+      const copyHtml = (label) => `
+        <div class="kwitansi-copy">
+          <div class="flex justify-end mb-1"><span class="text-[10px] font-bold text-[#C62828] uppercase">${esc(label)} • ${esc(jenis)}</span></div>
+          ${renderKopHtml()}
+          <div class="flex justify-between text-xs mb-2"><span><strong>No:</strong> ${esc(no)}</span><span><strong>Tanggal:</strong> ${esc(tgl)}</span></div>
+          <p class="text-xs mb-1"><strong>${jenis === 'Pemasukan' ? 'Telah terima dari' : 'Dibayarkan kepada'}:</strong> ${esc(pihak)}</p>
+          <p class="text-xs mb-1"><strong>Uang sejumlah:</strong> <em>${esc(terbilang)}</em></p>
+          <p class="text-xs mb-3"><strong>Untuk keperluan:</strong> ${esc(uraian)}</p>
+          <div class="flex justify-between items-end">
+            <div class="bg-[#E8F5E9] border border-[#2E7D32] text-[#1B5E20] font-extrabold px-4 py-1.5 rounded-lg text-sm">Rp ${nom.toLocaleString('id-ID')}</div>
+            <div class="text-center text-xs min-w-[160px]">
+              <div>Mengetahui,</div>
+              <div class="h-10"></div>
+              <div><strong><u>${esc(kaGudep)}</u></strong></div>
+            </div>
+          </div>
+        </div>`;
+
+      safeSetHtml('kwtPreview', `<div class="${paper}">${copyHtml('Lembar 1 - Pemohon')}${copyHtml('Lembar 2 - Bendahara')}</div>`);
+    }
+
+    function saveKwitansiRecord() {
+      const nom = Number(byId('kwtNominal')?.value || 0);
+      const now = new Date().toISOString();
+      const id = uid('KWT');
+      state.db.KWITANSI.push({
+        id, no_kwitansi: byId('kwtNo')?.value || '', tgl_kwitansi: byId('kwtTgl')?.value || '',
+        jenis: byId('kwtJenis')?.value || 'Pemasukan', diterima_dari: byId('kwtPihak')?.value || '',
+        untuk_pembayaran: byId('kwtUraian')?.value || '', nominal: nom,
+        terbilang: terbilangId(nom) + ' Rupiah', tahun_pelajaran: getIdentitas().tahun_pelajaran || '2026/2027',
+        created_at: now, updated_at: now, is_deleted: 'FALSE'
+      });
+      addLog('CREATE', 'KWITANSI', id, 'Simpan kwitansi rangkap 2');
+      saveDb();
+      showToast('Kwitansi berhasil disimpan ke tabel KWITANSI.');
+    }
+
+    /* ============================================================
+     * 9. CHECKLIST INTERAKTIF SKU / SKK / SPG
+     * ============================================================ */
+    const SKU_ITEMS = {
+      Ramu: ['1 - Beriman kepada Tuhan YME', '2 - Toleransi antarumat beragama', '3 - Salam Pramuka & Dasa Dharma', '4 - Simpul pangkal, jangkar & ikatan'],
+      Rakit: ['1 - Pengamalan Trisatya di rumah & regu', '2 - Kompas & peta pita sederhana', '3 - P3K dasar & pembalutan', '4 - Pionering menara kaki tiga'],
+      Terap: ['1 - Kepemimpinan regu & musyawarah', '2 - Navigasi darat & tanda jejak', '3 - Pengabdian masyarakat & lingkungan']
+    };
+
+    function openChecklistSku() {
+      safeDestroyCharts();
+      setActiveNav('SKU_CHECKLIST');
+      safeSetText('pageTitle', 'Checklist SKU / SKK / SPG');
+      if (window.innerWidth <= 768) closeSidebar();
+      const anggota = getRows('DATA_ANGGOTA');
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-4 shadow-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Tabel Pencapaian</label><select id="chkTable" onchange="renderSkuItems()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white"><option value="DATA_SKU">SKU</option><option value="DATA_SKK">SKK</option><option value="DATA_SPG">SPG</option></select></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Tingkat</label><select id="chkTingkat" onchange="renderSkuItems()" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white"><option>Ramu</option><option>Rakit</option><option>Terap</option></select></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Peserta Didik</label><select id="chkAnggota" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm bg-white">${anggota.length ? anggota.map(a => `<option value="${esc(a.id)}">${esc(a.nama_lengkap)} (${esc(a.kelas || '-')})</option>`).join('') : '<option value="">(Belum ada anggota)</option>'}</select></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Nama Penguji</label><input id="chkPenguji" placeholder="Nama Pembina Penguji" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+          </div>
+          <div id="skuChecklistWrap" class="divide-y divide-stone-100"></div>
+          <button type="button" onclick="saveSkuChecklist()" class="mt-4 px-4 py-2.5 rounded-xl bg-[#2E7D32] text-white text-sm font-bold hover:bg-[#1B5E20]">Simpan Pencapaian</button>
+        </div>
+      `);
+      renderSkuItems();
+    }
+
+    function renderSkuItems() {
+      const tbl = byId('chkTable')?.value || 'DATA_SKU';
+      const tingkat = byId('chkTingkat')?.value || 'Ramu';
+      const items = tbl === 'DATA_SKU' ? (SKU_ITEMS[tingkat] || []) : ['Butir 1 - Teori & praktik', 'Butir 2 - Demonstrasi lapangan', 'Butir 3 - Portofolio'];
+      const today = new Date().toISOString().slice(0, 10);
+      safeSetHtml('skuChecklistWrap', items.map((t, i) => `
+        <div class="py-2.5 flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 flex-1 min-w-[220px] text-sm cursor-pointer">
+            <input type="checkbox" class="sku-cb w-4 h-4 accent-[#2E7D32]" data-no="${i + 1}" data-uraian="${esc(t)}" />
+            <span class="font-medium text-[#4E342E]">${esc(t)}</span>
+          </label>
+          <input type="date" class="sku-tgl rounded-lg border border-[#D7CCC8] px-2 py-1 text-xs" value="${today}" />
+          <input type="text" class="sku-ket rounded-lg border border-[#D7CCC8] px-2 py-1 text-xs" placeholder="Keterangan" />
+        </div>`).join(''));
+    }
+
+    function saveSkuChecklist() {
+      const anggota_id = byId('chkAnggota')?.value || '';
+      if (!anggota_id) return showToast('Tambahkan data anggota terlebih dahulu.', true);
+      const table = byId('chkTable')?.value || 'DATA_SKU';
+      const tingkat = byId('chkTingkat')?.value || 'Ramu';
+      const penguji = byId('chkPenguji')?.value || '';
+      const tp = getIdentitas().tahun_pelajaran || '2026/2027';
+      const now = new Date().toISOString();
+      const cbs = document.querySelectorAll('.sku-cb');
+      const tgls = document.querySelectorAll('.sku-tgl');
+      const kets = document.querySelectorAll('.sku-ket');
+
+      cbs.forEach((cb, i) => {
+        const no = cb.dataset.no;
+        const payload = {
+          anggota_id, tingkat, nomor_butir: no, uraian_butir: cb.dataset.uraian,
+          status_lulus: cb.checked ? 'Lulus' : 'Belum', tgl_uji: tgls[i]?.value || '',
+          penguji, keterangan: kets[i]?.value || '', tahun_pelajaran: tp, updated_at: now
+        };
+        const ex = (state.db[table] || []).find(r => r.anggota_id === anggota_id && r.tingkat === tingkat && String(r.nomor_butir) === String(no) && r.is_deleted !== 'TRUE');
+        if (ex) Object.assign(ex, payload);
+        else state.db[table].push(Object.assign({ id: uid(table.slice(0, 3)), created_at: now, is_deleted: 'FALSE' }, payload));
+      });
+      saveDb();
+      showToast(`Tersimpan ${cbs.length} butir ke ${table}.`);
+    }
+
+    /* ============================================================
+     * 10. IMPORT EXCEL & WIZARD PERGANTIAN TAHUN PELAJARAN
+     * ============================================================ */
+    function openImportRollover() {
+      safeDestroyCharts();
+      setActiveNav('IMPORT_ROLLOVER');
+      safeSetText('pageTitle', 'Import Excel & Ganti Tahun Ajaran');
+      if (window.innerWidth <= 768) closeSidebar();
+      const ready = isTemplateReady('DATA_ANGGOTA');
+      const tp = getIdentitas().tahun_pelajaran || '2026/2027';
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-4 shadow-sm mb-4">
+          <h3 class="text-sm font-bold text-[#4E342E] mb-2">Import Data Anggota (.xlsx)</h3>
+          <p class="text-xs text-stone-500 mb-3">Wajib mengunduh template <strong>TEMPLATE_DATA_ANGGOTA.xlsx</strong> sebelum upload.</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="downloadTemplateExcel('DATA_ANGGOTA')" class="px-4 py-2 rounded-xl bg-[#8D6E63] text-white text-xs font-bold">1. Unduh Template Anggota</button>
+            <button type="button" onclick="triggerImportExcel('DATA_ANGGOTA')" class="px-4 py-2 rounded-xl ${ready ? 'bg-[#2E7D32] text-white' : 'bg-stone-200 text-stone-500 cursor-not-allowed'} text-xs font-bold">2. Upload File Excel</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm">
+          <h3 class="text-sm font-bold text-[#4E342E] mb-3">Wizard Pergantian Tahun Pelajaran (Riwayat Lama Aman)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Dari TP</label><input id="tpFrom" value="${esc(tp)}" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Ke TP Baru</label><input id="tpTo" value="2027/2028" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Kelas 7 →</label><input id="map7" value="8" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Kelas 8 →</label><input id="map8" value="9" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Kelas 9 →</label><input id="map9" value="LULUS" class="w-full rounded-xl border border-[#D7CCC8] px-3 py-2 text-sm" /></div>
+          </div>
+          <button type="button" onclick="runRollover()" class="mt-4 px-4 py-2 rounded-xl bg-[#C62828] text-white text-xs font-bold hover:bg-red-800">Proses Rollover Tahun Pelajaran</button>
+        </div>
+      `);
+    }
+
+    function runRollover() {
+      const fromTp = (byId('tpFrom')?.value || '').trim();
+      const toTp = (byId('tpTo')?.value || '').trim();
+      if (!fromTp || !toTp || fromTp === toTp) return showToast('TP asal dan TP baru harus berbeda.', true);
+      const map = { '7': byId('map7')?.value || '8', '8': byId('map8')?.value || '9', '9': byId('map9')?.value || 'LULUS' };
+      const active = getRows('DATA_ANGGOTA').filter(a => (a.tahun_pelajaran || '') === fromTp && (a.status_anggota || 'Aktif') === 'Aktif');
+      let cloned = 0;
+      const now = new Date().toISOString();
+      active.forEach(a => {
+        const prefix = String(a.kelas || '').charAt(0);
+        const next = map[prefix] || a.kelas;
+        const lulus = String(next).toUpperCase() === 'LULUS';
+        state.db.DATA_ANGGOTA.push(Object.assign({}, a, {
+          id: uid('ANG'), tahun_pelajaran: toTp, kelas: lulus ? a.kelas : next,
+          status_anggota: lulus ? 'Lulus' : 'Aktif', created_at: now, updated_at: now, is_deleted: 'FALSE'
+        }));
+        cloned++;
+      });
+      saveDb();
+      showToast(`Rollover selesai: ${cloned} anggota disalin ke ${toTp}.`);
+    }
+
+    /* ============================================================
+     * 11. MODE UJI COBA, BACKUP/RESTORE & TEST RUNNER
+     * ============================================================ */
+    function toggleDemoMode(on) {
+      try { localStorage.setItem(STORAGE_KEYS.DEMO, on ? '1' : '0'); } catch (_) {}
+      byId('demoBanner')?.classList.toggle('hidden', !on);
+      showToast(on ? 'Mode Uji Coba diaktifkan.' : 'Mode Uji Coba dimatikan.');
+    }
+
+    function seedDemoData() {
+      const tp = getIdentitas().tahun_pelajaran || '2026/2027';
+      const now = new Date().toISOString();
+      const rPa = { id: uid('REG'), nama_regu: 'Rajawali [DEMO]', jenis_kelamin: 'L', warna_regu: 'Merah', tahun_pelajaran: tp, status: 'Aktif', created_at: now, updated_at: now, is_deleted: 'FALSE' };
+      const rPi = { id: uid('REG'), nama_regu: 'Melati [DEMO]', jenis_kelamin: 'P', warna_regu: 'Hijau', tahun_pelajaran: tp, status: 'Aktif', created_at: now, updated_at: now, is_deleted: 'FALSE' };
+      state.db.DATA_REGU.push(rPa, rPi);
+
+      const a1 = { id: uid('ANG'), no_pendaftaran: 'DEMO-001', no_induk: 'PG-001', nama_lengkap: 'Bima Pratama [DEMO]', jenis_kelamin: 'L', agama: 'Islam', kelas: '7A', status_penerimaan: 'Diterima', status_anggota: 'Aktif', tahun_pelajaran: tp, created_at: now, updated_at: now, is_deleted: 'FALSE' };
+      const a2 = { id: uid('ANG'), no_pendaftaran: 'DEMO-002', no_induk: 'PG-002', nama_lengkap: 'Siti Rahma [DEMO]', jenis_kelamin: 'P', agama: 'Islam', kelas: '7B', status_penerimaan: 'Diterima', status_anggota: 'Aktif', tahun_pelajaran: tp, created_at: now, updated_at: now, is_deleted: 'FALSE' };
+      state.db.DATA_ANGGOTA.push(a1, a2);
+      state.db.PRESENSI.push({ id: uid('PRS'), tgl_latihan: now.slice(0, 10), tempat_latihan: 'Lapangan Sekolah', anggota_id: a1.id, regu_id: rPa.id, status_hadir: 'Hadir', tahun_pelajaran: tp, semester: 'Ganjil', created_at: now, updated_at: now, is_deleted: 'FALSE' });
+      state.db.DATA_SKU.push({ id: uid('SKU'), anggota_id: a1.id, tingkat: 'Ramu', nomor_butir: '1', uraian_butir: 'Beriman kepada Tuhan YME [DEMO]', status_lulus: 'Lulus', tgl_uji: now.slice(0, 10), penguji: 'Pembina Demo', tahun_pelajaran: tp, created_at: now, updated_at: now, is_deleted: 'FALSE' });
+      state.db.KAS.push({ id: uid('KAS'), no_bukti: 'DEMO-KAS-1', tgl_transaksi: now.slice(0, 10), jenis: 'Pemasukan', kategori: 'Iuran', uraian: 'Iuran latihan [DEMO]', nominal: 100000, penerima_penyetor: 'Bendahara', tahun_pelajaran: tp, created_at: now, updated_at: now, is_deleted: 'FALSE' });
+      state.db.INVENTARIS.push({ id: uid('INV'), kode_barang: 'INV-DEMO-1', nama_barang: 'Tongkat Pramuka [DEMO]', kategori: 'Tongkat', jumlah: 16, satuan: 'Batang', kondisi: 'Baik', lokasi: 'Sanggar', created_at: now, updated_at: now, is_deleted: 'FALSE' });
+      saveDb();
+      showToast('Data sampel [DEMO] berhasil ditambahkan.');
+      showDashboard();
+    }
+
+    function resetDemoData() {
+      let removed = 0;
+      Object.keys(state.db).forEach(tbl => {
+        const before = state.db[tbl].length;
+        state.db[tbl] = state.db[tbl].filter(r => !Object.values(r).some(v => String(v).includes('[DEMO]')));
+        removed += before - state.db[tbl].length;
+      });
+      saveDb();
+      showToast(`Dibersihkan ${removed} baris data [DEMO].`);
+      showDashboard();
+    }
+
+    function openBackupRestore() {
+      safeDestroyCharts();
+      setActiveNav('BACKUP');
+      safeSetText('pageTitle', 'Backup & Restore JSON');
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-[#4E342E] mb-1">Unduh Backup Database</h3>
+            <p class="text-xs text-stone-500 mb-3">Seluruh 35 tabel akan diekspor ke dalam 1 file JSON.</p>
+            <button type="button" onclick="downloadBackupJson()" class="px-4 py-2 rounded-xl bg-[#2E7D32] text-white text-xs font-bold">Unduh BACKUP_SIM_GUDEP.json</button>
+          </div>
+          <div class="pt-4 border-t border-stone-200">
+            <h3 class="text-sm font-bold text-[#4E342E] mb-1">Pulihkan Database dari JSON</h3>
+            <input type="file" accept=".json" onchange="restoreBackupJson(event)" class="text-xs mt-2" />
+          </div>
+        </div>
+      `);
+    }
+
+    function downloadBackupJson() {
+      const blob = new Blob([JSON.stringify(state.db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `BACKUP_SIM_GUDEP_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click(); URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh.');
+    }
+
+    function restoreBackupJson(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (typeof parsed !== 'object' || !parsed) throw new Error('Format JSON tidak valid');
+          Object.keys(DB_SCHEMA).forEach(tbl => { if (Array.isArray(parsed[tbl])) state.db[tbl] = parsed[tbl]; });
+          saveDb();
+          showToast('Database berhasil dipulihkan.');
+          showDashboard();
+        } catch (err) {
+          showToast('Gagal memulihkan backup: ' + err.message, true);
+        }
+      };
+      r.readAsText(file);
+    }
+
+    function openTestRunner() {
+      safeDestroyCharts();
+      setActiveNav('TEST_RUNNER');
+      safeSetText('pageTitle', 'Test Runner Lokal');
+      const totalSheets = Object.keys(DB_SCHEMA).length;
+      const checks = [
+        { name: 'Skema 35 Sheet', ok: totalSheets === 35, detail: `${totalSheets} tabel terdefinisi` },
+        { name: 'Library Chart.js', ok: typeof Chart !== 'undefined', detail: typeof Chart !== 'undefined' ? 'Tersedia' : 'Offline' },
+        { name: 'Library SheetJS (XLSX)', ok: typeof XLSX !== 'undefined', detail: typeof XLSX !== 'undefined' ? 'Tersedia' : 'Offline' },
+        { name: 'Penyimpanan localStorage', ok: (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return true; } catch (_) { return false; } })(), detail: 'Aktif & dapat ditulis' },
+        { name: 'Quick Login 5 Peran', ok: DEMO_USERS.length === 5, detail: `${DEMO_USERS.length} akun peran siap` }
+      ];
+      safeSetHtml('mainContent', `
+        <div class="bg-white rounded-2xl p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-[#4E342E] mb-3">Hasil Pemeriksaan Sistem</h3>
+          <div class="divide-y divide-stone-100">
+            ${checks.map(c => `<div class="py-2.5 flex items-center justify-between text-sm"><span><strong>${esc(c.name)}</strong> <span class="text-xs text-stone-500">— ${esc(c.detail)}</span></span><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${c.ok ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-red-50 text-[#C62828]'}">${c.ok ? 'PASS' : 'FAIL'}</span></div>`).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    /* ============================================================
+     * 12. EKSPOS FUNGSI GLOBAL & INISIALISASI AMAN
+     * ============================================================ */
+    Object.assign(window, {
+      hitungUsia,
+      openPresensiMenu, switchPresensiTab, onPresensiDateChange, renderPresensiRows,
+      setPresensiStatus, setPresensiKet, markAllVisiblePresensi, savePresensiBatch,
+      quickLogin, togglePasswordVisibility, doLogin, doLogout,
+      openSidebar, closeSidebar, toggleSidebar,
+      showDashboard, openTable, filterCurrentTable, openCrudModal, closeCrudModal, saveCrudRecord, deleteCrudRecord,
+      downloadTemplateExcel, enableAdminOverride, triggerImportExcel, exportTableExcel,
+      openKopKwitansi, refreshKwitansiPreview, saveKwitansiRecord,
+      openChecklistSku, renderSkuItems, saveSkuChecklist,
+      openImportRollover, runRollover,
+      toggleDemoMode, seedDemoData, resetDemoData,
+      openBackupRestore, downloadBackupJson, restoreBackupJson, openTestRunner
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadStorage();
+        renderQuickLogin();
+        initSwipeSidebar();
+        const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+        if (savedSession) {
+          state.user = JSON.parse(savedSession);
+          enterApp();
+        }
+      } catch (err) {
+        console.error('Init error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
